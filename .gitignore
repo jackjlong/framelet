@@ -1,0 +1,9 @@
+.DS_Store
+*.app/
+*.dSYM/
+*.mp4
+*.mov
+*.zip
+.env*
+dist/
+.build/
