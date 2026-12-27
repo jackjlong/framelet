@@ -2,7 +2,7 @@
 
 I built Framelet because I wanted my own screen recorder for my Mac. Most of the time I just want to show someone what I'm working on, talk through it and send them a link. I also want the actual video saved on my computer.
 
-[Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip) · [Install and build instructions](docs/INSTALL.md) · [Report an issue](https://github.com/jackjlong/framelet/issues)
+[Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.1/Framelet-macOS.zip) · [Install and build instructions](docs/INSTALL.md) · [Report an issue](https://github.com/jackjlong/framelet/issues)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dark.png">
@@ -13,7 +13,7 @@ I built Framelet because I wanted my own screen recorder for my Mac. Most of the
 
 Framelet requires macOS 15 or newer. The same download works on Apple silicon and Intel Macs.
 
-1. [Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip).
+1. [Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.1/Framelet-macOS.zip).
 2. Double-click the ZIP and drag Framelet into Applications.
 3. Open Framelet and allow screen recording when prompted. Enable camera and microphone access if you plan to use them.
 
@@ -28,6 +28,8 @@ Turn on **Camera** for the draggable webcam bubble, **Microphone** for your voic
 Click **Start Recording** or press **Control–Shift–R**. Recording begins after a three-second countdown.
 
 **To stop, click the floating Stop button at the bottom left or press Control–Shift–R again.** The menu bar also has a Stop timer. The global shortcut works while Framelet is running, even in another app. Change it or turn it off under **Global start / stop**. With Framelet focused, **⌘R** also works.
+
+If macOS can’t identify the recording controls, Framelet warns you during the countdown that the floating Stop button may appear in the video.
 
 Play the MP4 from Framelet or click **Open Folder** to find it in `~/Movies/Framelet`.
 

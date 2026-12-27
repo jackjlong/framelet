@@ -21,6 +21,8 @@ private final class CameraView: NSView {
   private let queue = DispatchQueue(label: "Framelet.camera")
   private let panel: NSPanel
 
+  var windowID: CGWindowID { CGWindowID(panel.windowNumber) }
+
   init(screen: NSScreen) throws {
     guard let camera = AVCaptureDevice.default(for: .video) else {
       throw Problem("Connect a camera or turn off the webcam.")

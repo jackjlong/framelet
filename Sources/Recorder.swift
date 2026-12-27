@@ -2,6 +2,16 @@ import AVFoundation
 import ScreenCaptureKit
 import SwiftUI
 
+// ScreenCaptureKit can omit newly created panels from a window snapshot.
+enum CapturePlan: Equatable {
+  case excludeApp, excludePanel, includeControls
+
+  static func choose(appListed: Bool, camera: Bool, bubbleListed: Bool, panelListed: Bool) -> Self {
+    if appListed && (!camera || bubbleListed) { return .excludeApp }
+    return panelListed ? .excludePanel : .includeControls
+  }
+}
+
 @MainActor
 final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingOutputDelegate {
   enum Phase: Equatable {
@@ -124,25 +134,51 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
           [weak self] in self?.stop()
         }
         controls = panel
-        // Register the panel with WindowServer before looking up its capture ID.
-        panel.orderFrontRegardless()
-        let content = try await SCShareableContent.excludingDesktopWindows(
+        var content = try await SCShareableContent.excludingDesktopWindows(
           false, onScreenWindowsOnly: true)
-        panel.orderOut(nil)
-        guard
-          let controlWindow = content.windows.first(where: {
-            $0.windowID == CGWindowID(panel.windowNumber)
-          })
-        else {
-          throw Problem("Couldn’t exclude the Stop control from capture. Try starting again.")
-        }
-        guard let target = content.displays.first(where: { $0.displayID == display }) else {
-          throw Problem("Display disconnected.")
-        }
         try Task.checkCancellation()
         if camera {
           bubble = try Bubble(screen: screen)
           try await bubble?.show()
+        }
+        // Prefer excluding Framelet as a whole, with only the webcam allowed back in.
+        // Query at normal level because high-level panels can be absent from the list.
+        panel.level = .normal
+        panel.orderFrontRegardless()
+        let panelID = CGWindowID(panel.windowNumber)
+        let bubbleID = bubble?.windowID
+        for delay in [80, 160, 300] {
+          try await Task.sleep(for: .milliseconds(delay))
+          content = try await SCShareableContent.excludingDesktopWindows(
+            false, onScreenWindowsOnly: false)
+          if content.windows.contains(where: { $0.windowID == panelID })
+            || (content.applications.contains(where: { $0.processID == getpid() })
+              && (!camera || content.windows.contains(where: { $0.windowID == bubbleID })))
+          {
+            break
+          }
+        }
+        panel.orderOut(nil)
+        panel.level = .statusBar
+        guard let target = content.displays.first(where: { $0.displayID == display }) else {
+          throw Problem("Display disconnected.")
+        }
+        let ownApps = content.applications.filter { $0.processID == getpid() }
+        let cameraWindows = content.windows.filter { $0.windowID == bubbleID }
+        let stopWindows = content.windows.filter { $0.windowID == panelID }
+        let filter: SCContentFilter
+        switch CapturePlan.choose(
+          appListed: !ownApps.isEmpty, camera: camera,
+          bubbleListed: !cameraWindows.isEmpty, panelListed: !stopWindows.isEmpty)
+        {
+        case .excludeApp:
+          filter = SCContentFilter(
+            display: target, excludingApplications: ownApps, exceptingWindows: cameraWindows)
+        case .excludePanel:
+          filter = SCContentFilter(display: target, excludingWindows: stopWindows)
+        case .includeControls:
+          message = "The floating Stop button may appear in this recording."
+          filter = SCContentFilter(display: target, excludingWindows: [])
         }
         let config = SCStreamConfiguration()
         let scale = min(
@@ -153,7 +189,6 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
         config.showsCursor = true
         config.capturesAudio = sound
         config.captureMicrophone = mic
-        let filter = SCContentFilter(display: target, excludingWindows: [controlWindow])
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
         let settings = SCRecordingOutputConfiguration()
         settings.outputURL = try Library.newMovie()

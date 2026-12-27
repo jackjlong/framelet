@@ -23,6 +23,22 @@ import SwiftUI
     precondition(dashboard.action.contains("Cancel"))
     model.phase = .recording
     precondition(dashboard.action == "Stop Recording")
+    precondition(
+      CapturePlan.choose(appListed: true, camera: true, bubbleListed: true, panelListed: false)
+        == .excludeApp)
+    precondition(
+      CapturePlan.choose(appListed: true, camera: false, bubbleListed: false, panelListed: false)
+        == .excludeApp)
+    precondition(
+      CapturePlan.choose(appListed: true, camera: true, bubbleListed: false, panelListed: true)
+        == .excludePanel)
+    precondition(
+      CapturePlan.choose(appListed: true, camera: true, bubbleListed: false, panelListed: false)
+        == .includeControls)
+    precondition(
+      CapturePlan.choose(appListed: false, camera: false, bubbleListed: false, panelListed: false)
+        == .includeControls)
+    print("Capture plans passed with and without a listed Stop panel")
     var stops = 0
     let panel = StopPanel(screen: NSScreen.main!, shortcut: .record) { stops += 1 }
     panel.orderFrontRegardless()

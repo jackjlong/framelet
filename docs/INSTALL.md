@@ -4,7 +4,7 @@ Framelet runs on macOS 15 or newer.
 
 ## Download the app
 
-1. Download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.2.0).
+1. Download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.2.1/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.2.1).
 2. Double-click the ZIP in Finder. Quit any previous version of Framelet, then drag the app into Applications.
 3. Open Framelet from Applications. This preview is signed locally and hasn't been notarized by Apple. If macOS blocks it, follow the source build instructions below.
 
