@@ -54,6 +54,24 @@ private struct DisplayArt: View {
   }
 }
 
+private struct RecordingTitle: View {
+  let url: URL
+  var body: some View {
+    let info = try? url.resourceValues(forKeys: [.creationDateKey, .fileSizeKey])
+    VStack(alignment: .leading, spacing: 2) {
+      if let date = info?.creationDate, url.lastPathComponent.hasPrefix("Framelet ") {
+        Text(date.formatted(.dateTime.month().day().hour().minute().second())).fontWeight(.medium)
+      } else {
+        Text(url.deletingPathExtension().lastPathComponent)
+      }
+      if let bytes = info?.fileSize {
+        Text("MP4 · " + ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file))
+          .font(.caption).foregroundStyle(.secondary)
+      }
+    }.lineLimit(1)
+  }
+}
+
 struct Dashboard: View {
   @ObservedObject var recorder: Recorder
   @Environment(\.colorScheme) var scheme
@@ -104,13 +122,18 @@ struct Dashboard: View {
       }.buttonStyle(RecordStyle()).help("Start Recording (⌘R)").keyboardShortcut("r").disabled(
         recorder.sharing != nil || [.saving, .starting, .preparing].contains(recorder.phase))
       HStack {
-        Text(recorder.shortcutAvailable ? "Global start / stop" : "Shortcut unavailable")
-          .foregroundStyle(recorder.shortcutAvailable ? Color.secondary : .red)
+        Label(
+          recorder.shortcutAvailable ? "Start / Stop Shortcut" : "Shortcut unavailable",
+          systemImage: "keyboard"
+        )
+        .foregroundStyle(recorder.shortcutAvailable ? Color.secondary : .red)
         Spacer()
         Picker("Global start / stop", selection: $recorder.shortcut) {
           ForEach(Shortcut.allCases, id: \.rawValue) { choice in Text(choice.rawValue).tag(choice) }
         }.labelsHidden().fixedSize().disabled(recorder.phase != .idle)
       }.font(.callout)
+      Label("Click the menu bar timer or Dock icon to stop.", systemImage: "timer")
+        .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
       Divider()
       library
       if !recorder.message.isEmpty {
@@ -162,10 +185,7 @@ struct Dashboard: View {
                   HStack(spacing: 9) {
                     Image(systemName: "play.circle.fill").font(.title2).foregroundStyle(
                       Color.accentColor)
-                    Text(
-                      url.deletingPathExtension().lastPathComponent.replacingOccurrences(
-                        of: "Framelet ", with: "")
-                    ).lineLimit(1).truncationMode(.tail).monospacedDigit()
+                    RecordingTitle(url: url)
                   }
                 }.buttonStyle(.plain).help(url.lastPathComponent)
                 Spacer()
@@ -181,9 +201,10 @@ struct Dashboard: View {
               }
             }
           }
-        }.frame(height: recorder.movies.count == 1 ? 32 : 68)
+        }.frame(height: recorder.movies.count == 1 ? 40 : 90)
+          .padding(12).background(group, in: RoundedRectangle(cornerRadius: 14))
         Text(
-          "Copy Link uploads a copy to iCloud Drive. Anyone with the temporary link can open it."
+          "Anyone with the temporary iCloud link can view the video."
         ).font(.caption).foregroundStyle(.secondary)
       }
     }
@@ -252,17 +273,24 @@ struct Dashboard: View {
       }
     }
 
-    @objc func show() { recorder.present() }
+    @objc func show() {
+      if recorder.phase != .recording && recorder.phase != .saving && recorder.phase != .starting {
+        recorder.present()
+      }
+    }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool)
       -> Bool
     {
-      show()
+      recorder.reopen()
       return true
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
       if recorder.phase == .idle && recorder.sharing == nil { return .terminateNow }
-      show()
-      if recorder.phase == .recording { recorder.stop() } else { recorder.cancel() }
+      if recorder.phase == .recording {
+        recorder.stop()
+      } else if recorder.phase != .saving {
+        recorder.cancel()
+      }
       return .terminateCancel
     }
   }

@@ -38,10 +38,10 @@ import SwiftUI
         == .excludePanel)
     precondition(
       CapturePlan.choose(appListed: true, camera: true, bubbleListed: false, panelListed: false)
-        == .includeControls)
+        == .hidePanel)
     precondition(
       CapturePlan.choose(appListed: false, camera: false, bubbleListed: false, panelListed: false)
-        == .includeControls)
+        == .hidePanel)
     print("Capture plans passed with and without a listed Stop panel")
     var stops = 0
     let panel = StopPanel(screen: NSScreen.main!, shortcut: .record) { stops += 1 }

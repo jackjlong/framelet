@@ -4,11 +4,11 @@ import SwiftUI
 
 // ScreenCaptureKit can omit newly created panels from a window snapshot.
 enum CapturePlan: Equatable {
-  case excludeApp, excludePanel, includeControls
+  case excludeApp, excludePanel, hidePanel
 
   static func choose(appListed: Bool, camera: Bool, bubbleListed: Bool, panelListed: Bool) -> Self {
     if appListed && (!camera || bubbleListed) { return .excludeApp }
-    return panelListed ? .excludePanel : .includeControls
+    return panelListed ? .excludePanel : .hidePanel
   }
 }
 
@@ -80,6 +80,14 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
       $0.pathExtension == "mp4"
         && ((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0) > 0
     }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+  }
+
+  func reopen() {
+    switch phase {
+    case .recording: stop()
+    case .starting, .saving: break
+    default: present()
+    }
   }
 
   func present() {
@@ -155,10 +163,6 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             throw Problem("Allow Camera in System Settings → Privacy & Security or turn it off.")
           }
         }
-        let panel = StopPanel(screen: screen, shortcut: shortcutAvailable ? shortcut : .off) {
-          [weak self] in self?.stop()
-        }
-        controls = panel
         try Task.checkCancellation()
         if camera {
           bubble = try Bubble(screen: screen)
@@ -167,8 +171,11 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
         let filter: SCContentFilter
         if let selected {
           filter = selected
-          message = "The system picker records the full display, including the Stop button."
+          // Keep the picker’s authorized filter intact. Never create an overlay for it.
         } else {
+          let panel = StopPanel(screen: screen, shortcut: shortcutAvailable ? shortcut : .off) {
+            [weak self] in self?.stop()
+          }
           // Prefer excluding Framelet as a whole, with only the webcam allowed back in.
           // Query at normal level because high-level panels can be absent from the list.
           panel.level = .normal
@@ -203,12 +210,13 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             bubbleListed: !cameraWindows.isEmpty, panelListed: !stopWindows.isEmpty)
           {
           case .excludeApp:
+            controls = panel
             filter = SCContentFilter(
               display: target, excludingApplications: ownApps, exceptingWindows: cameraWindows)
           case .excludePanel:
+            controls = panel
             filter = SCContentFilter(display: target, excludingWindows: stopWindows)
-          case .includeControls:
-            message = "The floating Stop button may appear in this recording."
+          case .hidePanel:
             filter = SCContentFilter(display: target, excludingWindows: [])
           }
         }
@@ -266,12 +274,14 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
       status = item
       item.button?.target = self
       item.button?.action = #selector(stop)
-      item.button?.title = " ⏹ Stop 00:00 "
+      item.button?.setAccessibilityLabel("Stop and save recording")
+      item.button?.font = .monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+      item.button?.title = "00:00"
       let start = Date()
       timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in
         MainActor.assumeIsolated {
           let s = Int(Date().timeIntervalSince(start))
-          self.status?.button?.title = String(format: " ⏹ Stop %02d:%02d ", s / 60, s % 60)
+          self.status?.button?.title = String(format: "%02d:%02d", s / 60, s % 60)
         }
       }
     }
@@ -282,7 +292,6 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     phase = .saving
     controls?.orderOut(nil)
     timer?.invalidate()
-    status?.button?.title = " Saving… "
     Task {
       do { try await capture.stopCapture() } catch {
         if stream === capture { finish(error.localizedDescription) }
