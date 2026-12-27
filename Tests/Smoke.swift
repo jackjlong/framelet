@@ -6,7 +6,9 @@ import SwiftUI
     _ = NSApplication.shared
     let model = Recorder()
     model.refresh()
-    precondition(model.screens.contains { $0.displayID == model.display })
+    precondition(
+      model.display == Recorder.systemPicker
+        || model.screens.contains { $0.displayID == model.display })
     let first = try Library.newMovie()
     let second = try Library.newMovie()
     precondition(first != second && first.pathExtension == "mp4")
@@ -19,6 +21,8 @@ import SwiftUI
     view.layoutSubtreeIfNeeded()
     print("Layout:", view.fittingSize)
     precondition(dashboard.action == "Start Recording")
+    model.phase = .choosing
+    precondition(dashboard.action.contains("Cancel"))
     model.phase = .counting(2)
     precondition(dashboard.action.contains("Cancel"))
     model.phase = .recording

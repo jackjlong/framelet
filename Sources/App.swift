@@ -75,6 +75,7 @@ struct Dashboard: View {
           VStack(alignment: .leading, spacing: 7) {
             Text("Full Screen").font(.system(size: 16, weight: .semibold))
             Picker("Display", selection: $recorder.display) {
+              Text("Choose with macOS…").tag(Recorder.systemPicker)
               ForEach(recorder.screens, id: \.displayID) { screen in
                 Text(screen.localizedName).tag(screen.displayID)
               }
@@ -200,6 +201,7 @@ struct Dashboard: View {
   var action: String {
     switch recorder.phase {
     case .idle: return "Start Recording"
+    case .choosing: return "Choose a display · Cancel"
     case .preparing: return "Getting ready…"
     case .counting(let n): return "Starting in \(n) · Cancel"
     case .starting: return "Starting…"
@@ -244,6 +246,10 @@ struct Dashboard: View {
       recorder.window = window
       recorder.configureShortcut()
       show()
+      if CommandLine.arguments.contains("--choose-display") {
+        recorder.display = Recorder.systemPicker
+        recorder.start()
+      }
     }
 
     @objc func show() { recorder.present() }

@@ -4,7 +4,7 @@ Framelet runs on macOS 15 or newer.
 
 ## Download the app
 
-1. Download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.2.1/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.2.1).
+1. Download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.2.2/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.2.2).
 2. Double-click the ZIP in Finder. Quit any previous version of Framelet, then drag the app into Applications.
 3. Open Framelet from Applications. This preview is signed locally and hasn't been notarized by Apple. If macOS blocks it, follow the source build instructions below.
 
@@ -35,7 +35,7 @@ The build creates Framelet.app in the project folder for the Mac you're using. T
 
 ## Test a recording
 
-1. Select a display and enable the inputs you want. Start with **Control–Shift–R**. Grant the requested permissions in **System Settings → Privacy & Security** and reopen Framelet if prompted. A new build may need fresh approval.
+1. Select **Choose with macOS…**, enable the inputs you want and press **Control–Shift–R**. Choose a display in the macOS picker and confirm sharing. This grants access for the recording without requiring persistent screen access. Allow the microphone and camera if prompted. The floating Stop button can appear in picker recordings.
 2. Put on headphones, play a sound, speak for a few seconds and move the camera bubble.
 3. Click **Stop** at the bottom left or press **Control–Shift–R** again. If the shortcut is unavailable, choose another under **Global start / stop**. The menu bar timer also stops recording.
 4. Play the MP4 from the recordings list. Check the picture and both audio sources.

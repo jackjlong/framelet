@@ -15,7 +15,7 @@ enum CapturePlan: Equatable {
 @MainActor
 final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingOutputDelegate {
   enum Phase: Equatable {
-    case idle, preparing
+    case idle, preparing, choosing
     case counting(Int)
     case starting, recording, saving
   }
@@ -42,7 +42,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     case .idle where sharing == nil:
       present()
       start()
-    case .counting: cancel()
+    case .counting, .choosing: cancel()
     case .recording: stop()
     default: break
     }
@@ -51,7 +51,10 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
   @Published var mic = true
   @Published var camera = true
   @Published var sound = true
-  @Published var display = CGMainDisplayID()
+  static let systemPicker: CGDirectDisplayID = 0
+  private let picker = DisplayPicker()
+  @Published var display =
+    CGPreflightScreenCaptureAccess() ? CGMainDisplayID() : Recorder.systemPicker
   @Published var screens = NSScreen.screens
   @Published var movies: [URL] = []
   @Published var message = ""
@@ -68,7 +71,9 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
 
   func refresh() {
     screens = NSScreen.screens
-    if !screens.contains(where: { $0.displayID == display }) { display = CGMainDisplayID() }
+    if display != Self.systemPicker && !screens.contains(where: { $0.displayID == display }) {
+      display = CGMainDisplayID()
+    }
     let files = try? FileManager.default.contentsOfDirectory(
       at: Library.folder, includingPropertiesForKeys: [.fileSizeKey])
     movies = (files ?? []).filter {
@@ -114,7 +119,27 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     fallback = nil
     preparation = Task { [self] in
       do {
-        guard let screen = screens.first(where: { $0.displayID == display }) else {
+        // Never enumerate windows when the app lacks persistent capture access.
+        // The system picker grants a filter for the display the user approves.
+        var selected: SCContentFilter?
+        if display == Self.systemPicker || !CGPreflightScreenCaptureAccess() {
+          display = Self.systemPicker
+          phase = .choosing
+          selected = try await picker.choose()
+          try Task.checkCancellation()
+          phase = .preparing
+        }
+        var screenID = display
+        if let selected {
+          if #available(macOS 15.2, *), let chosen = selected.includedDisplays.first {
+            screenID = chosen.displayID
+          } else {
+            screenID =
+              NSScreen.screens.first { CGDisplayBounds($0.displayID) == selected.contentRect }?
+              .displayID ?? CGMainDisplayID()
+          }
+        }
+        guard let screen = NSScreen.screens.first(where: { $0.displayID == screenID }) else {
           throw Problem("Select a connected display.")
         }
         if mic {
@@ -134,57 +159,68 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
           [weak self] in self?.stop()
         }
         controls = panel
-        var content = try await SCShareableContent.excludingDesktopWindows(
-          false, onScreenWindowsOnly: true)
         try Task.checkCancellation()
         if camera {
           bubble = try Bubble(screen: screen)
           try await bubble?.show()
         }
-        // Prefer excluding Framelet as a whole, with only the webcam allowed back in.
-        // Query at normal level because high-level panels can be absent from the list.
-        panel.level = .normal
-        panel.orderFrontRegardless()
-        let panelID = CGWindowID(panel.windowNumber)
-        let bubbleID = bubble?.windowID
-        for delay in [80, 160, 300] {
-          try await Task.sleep(for: .milliseconds(delay))
-          content = try await SCShareableContent.excludingDesktopWindows(
-            false, onScreenWindowsOnly: false)
-          if content.windows.contains(where: { $0.windowID == panelID })
-            || (content.applications.contains(where: { $0.processID == getpid() })
-              && (!camera || content.windows.contains(where: { $0.windowID == bubbleID })))
+        let filter: SCContentFilter
+        if let selected {
+          filter = selected
+          message = "The system picker records the full display, including the Stop button."
+        } else {
+          // Prefer excluding Framelet as a whole, with only the webcam allowed back in.
+          // Query at normal level because high-level panels can be absent from the list.
+          panel.level = .normal
+          panel.orderFrontRegardless()
+          let panelID = CGWindowID(panel.windowNumber)
+          let bubbleID = bubble?.windowID
+          var snapshot: SCShareableContent?
+          for delay in [80, 160, 300] {
+            try await Task.sleep(for: .milliseconds(delay))
+            let content = try await SCShareableContent.excludingDesktopWindows(
+              false, onScreenWindowsOnly: false)
+            snapshot = content
+            if content.windows.contains(where: { $0.windowID == panelID })
+              || (content.applications.contains(where: { $0.processID == getpid() })
+                && (!camera || content.windows.contains(where: { $0.windowID == bubbleID })))
+            {
+              break
+            }
+          }
+          panel.orderOut(nil)
+          panel.level = .statusBar
+          guard let content = snapshot,
+            let target = content.displays.first(where: { $0.displayID == display })
+          else {
+            throw Problem("Display disconnected.")
+          }
+          let ownApps = content.applications.filter { $0.processID == getpid() }
+          let cameraWindows = content.windows.filter { $0.windowID == bubbleID }
+          let stopWindows = content.windows.filter { $0.windowID == panelID }
+          switch CapturePlan.choose(
+            appListed: !ownApps.isEmpty, camera: camera,
+            bubbleListed: !cameraWindows.isEmpty, panelListed: !stopWindows.isEmpty)
           {
-            break
+          case .excludeApp:
+            filter = SCContentFilter(
+              display: target, excludingApplications: ownApps, exceptingWindows: cameraWindows)
+          case .excludePanel:
+            filter = SCContentFilter(display: target, excludingWindows: stopWindows)
+          case .includeControls:
+            message = "The floating Stop button may appear in this recording."
+            filter = SCContentFilter(display: target, excludingWindows: [])
           }
         }
-        panel.orderOut(nil)
-        panel.level = .statusBar
-        guard let target = content.displays.first(where: { $0.displayID == display }) else {
-          throw Problem("Display disconnected.")
-        }
-        let ownApps = content.applications.filter { $0.processID == getpid() }
-        let cameraWindows = content.windows.filter { $0.windowID == bubbleID }
-        let stopWindows = content.windows.filter { $0.windowID == panelID }
-        let filter: SCContentFilter
-        switch CapturePlan.choose(
-          appListed: !ownApps.isEmpty, camera: camera,
-          bubbleListed: !cameraWindows.isEmpty, panelListed: !stopWindows.isEmpty)
-        {
-        case .excludeApp:
-          filter = SCContentFilter(
-            display: target, excludingApplications: ownApps, exceptingWindows: cameraWindows)
-        case .excludePanel:
-          filter = SCContentFilter(display: target, excludingWindows: stopWindows)
-        case .includeControls:
-          message = "The floating Stop button may appear in this recording."
-          filter = SCContentFilter(display: target, excludingWindows: [])
+        let size = filter.contentRect.size
+        guard size.width > 0, size.height > 0 else {
+          throw Problem("This display has no capture area.")
         }
         let config = SCStreamConfiguration()
         let scale = min(
-          screen.backingScaleFactor, 3840 / CGFloat(target.width), 2160 / CGFloat(target.height))
-        config.width = Int(CGFloat(target.width) * scale) / 2 * 2
-        config.height = Int(CGFloat(target.height) * scale) / 2 * 2
+          screen.backingScaleFactor, 3840 / size.width, 2160 / size.height)
+        config.width = Int(size.width * scale) / 2 * 2
+        config.height = Int(size.height * scale) / 2 * 2
         config.minimumFrameInterval = CMTime(value: 1, timescale: Int32(fps))
         config.showsCursor = true
         config.capturesAudio = sound
@@ -206,12 +242,20 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
         try await Task.sleep(for: .milliseconds(250))
         try await capture.startCapture()
       } catch {
-        finish(error is CancellationError ? "" : error.localizedDescription)
+        if (error as NSError).domain == SCStreamErrorDomain && (error as NSError).code == -3801 {
+          display = Self.systemPicker
+          finish("Screen access denied. Start again to choose a display in the macOS picker.")
+        } else {
+          finish(error is CancellationError ? "" : error.localizedDescription)
+        }
       }
     }
   }
 
-  func cancel() { preparation?.cancel() }
+  func cancel() {
+    preparation?.cancel()
+    if phase == .choosing { picker.end() }
+  }
 
   nonisolated func recordingOutputDidStartRecording(_ recordingOutput: SCRecordingOutput) {
     Task { @MainActor in
@@ -282,6 +326,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     stream = nil
     output = nil
     file = nil
+    picker.end()
     phase = .idle
     message = notice
     present()
