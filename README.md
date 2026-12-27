@@ -39,8 +39,6 @@ When I click **Copy Link**, Framelet uploads a separate copy to my iCloud Drive 
 
 I can also just send the MP4. I don't need iCloud to record or save anything locally.
 
-[What I learned building Framelet](docs/BUILD-NOTES.md)
-
 ## What I've tested
 
 I tested the macOS picker on Apple silicon and checked that the saved MP4 decoded with both video and stereo audio. I still need to check each audio source separately, test a link on another device and run the Intel build on an Intel Mac.
