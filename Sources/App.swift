@@ -63,7 +63,11 @@ struct Dashboard: View {
       HStack {
         Text("Framelet").font(.system(size: 27, weight: .bold))
         Spacer()
-        Text("MP4  ·  30 fps").font(.callout.monospacedDigit()).foregroundStyle(.secondary)
+        Text("MP4").foregroundStyle(.secondary)
+        Picker("Frame rate", selection: $recorder.fps) {
+          Text("30 fps").tag(30)
+          Text("60 fps").tag(60)
+        }.labelsHidden().pickerStyle(.segmented).fixedSize().disabled(recorder.phase != .idle)
       }
       VStack(spacing: 0) {
         HStack(spacing: 16) {
@@ -89,11 +93,7 @@ struct Dashboard: View {
       )
       .disabled(recorder.phase != .idle)
       Button {
-        switch recorder.phase {
-        case .idle: recorder.start()
-        case .recording: recorder.stop()
-        default: recorder.cancel()
-        }
+        recorder.toggleRecording()
       } label: {
         HStack {
           Image(systemName: recorder.phase == .idle ? "record.circle" : "stop.fill")
@@ -102,9 +102,14 @@ struct Dashboard: View {
           .frame(maxWidth: .infinity).frame(height: 33)
       }.buttonStyle(RecordStyle()).help("Start Recording (⌘R)").keyboardShortcut("r").disabled(
         recorder.sharing != nil || [.saving, .starting, .preparing].contains(recorder.phase))
-      Text("3-second countdown  ·  Stop from the menu bar").font(.callout).foregroundStyle(
-        .secondary
-      ).frame(maxWidth: .infinity)
+      HStack {
+        Text(recorder.shortcutAvailable ? "Global start / stop" : "Shortcut unavailable")
+          .foregroundStyle(recorder.shortcutAvailable ? Color.secondary : .red)
+        Spacer()
+        Picker("Global start / stop", selection: $recorder.shortcut) {
+          ForEach(Shortcut.allCases, id: \.rawValue) { choice in Text(choice.rawValue).tag(choice) }
+        }.labelsHidden().fixedSize().disabled(recorder.phase != .idle)
+      }.font(.callout)
       Divider()
       library
       if !recorder.message.isEmpty {
@@ -237,6 +242,7 @@ struct Dashboard: View {
       window.contentViewController = NSHostingController(rootView: Dashboard(recorder: recorder))
       window.center()
       recorder.window = window
+      recorder.configureShortcut()
       show()
     }
 

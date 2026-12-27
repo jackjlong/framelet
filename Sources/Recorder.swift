@@ -10,6 +10,34 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     case starting, recording, saving
   }
   @Published var phase = Phase.idle
+  @Published var fps = UserDefaults.standard.integer(forKey: "fps") == 60 ? 60 : 30 {
+    didSet { UserDefaults.standard.set(fps, forKey: "fps") }
+  }
+  @Published var shortcut =
+    Shortcut(rawValue: UserDefaults.standard.string(forKey: "shortcut") ?? "") ?? .record
+  {
+    didSet { configureShortcut() }
+  }
+  @Published var shortcutAvailable = true
+  private lazy var hotkey = GlobalShortcut { [weak self] in self?.toggleRecording() }
+  private var controls: StopPanel?
+
+  func configureShortcut() {
+    shortcutAvailable = hotkey.register(shortcut)
+    UserDefaults.standard.set(shortcut.rawValue, forKey: "shortcut")
+  }
+
+  func toggleRecording() {
+    switch phase {
+    case .idle where sharing == nil:
+      present()
+      start()
+    case .counting: cancel()
+    case .recording: stop()
+    default: break
+    }
+  }
+
   @Published var mic = true
   @Published var camera = true
   @Published var sound = true
@@ -74,7 +102,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     phase = .preparing
     message = ""
     fallback = nil
-    preparation = Task {
+    preparation = Task { [self] in
       do {
         guard let screen = screens.first(where: { $0.displayID == display }) else {
           throw Problem("Select a connected display.")
@@ -92,8 +120,22 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
             throw Problem("Allow Camera in System Settings → Privacy & Security or turn it off.")
           }
         }
+        let panel = StopPanel(screen: screen, shortcut: shortcutAvailable ? shortcut : .off) {
+          [weak self] in self?.stop()
+        }
+        controls = panel
+        // Register the panel with WindowServer before looking up its capture ID.
+        panel.orderFrontRegardless()
         let content = try await SCShareableContent.excludingDesktopWindows(
           false, onScreenWindowsOnly: true)
+        panel.orderOut(nil)
+        guard
+          let controlWindow = content.windows.first(where: {
+            $0.windowID == CGWindowID(panel.windowNumber)
+          })
+        else {
+          throw Problem("Couldn’t exclude the Stop control from capture. Try starting again.")
+        }
         guard let target = content.displays.first(where: { $0.displayID == display }) else {
           throw Problem("Display disconnected.")
         }
@@ -107,11 +149,11 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
           screen.backingScaleFactor, 3840 / CGFloat(target.width), 2160 / CGFloat(target.height))
         config.width = Int(CGFloat(target.width) * scale) / 2 * 2
         config.height = Int(CGFloat(target.height) * scale) / 2 * 2
-        config.minimumFrameInterval = CMTime(value: 1, timescale: 30)
+        config.minimumFrameInterval = CMTime(value: 1, timescale: Int32(fps))
         config.showsCursor = true
         config.capturesAudio = sound
         config.captureMicrophone = mic
-        let filter = SCContentFilter(display: target, excludingWindows: [])
+        let filter = SCContentFilter(display: target, excludingWindows: [controlWindow])
         let capture = SCStream(filter: filter, configuration: config, delegate: self)
         let settings = SCRecordingOutputConfiguration()
         settings.outputURL = try Library.newMovie()
@@ -140,6 +182,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     Task { @MainActor in
       guard self.output === recordingOutput, phase == .starting else { return }
       phase = .recording
+      controls?.orderFrontRegardless()
       let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
       status = item
       item.button?.target = self
@@ -158,6 +201,7 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
   @objc func stop() {
     guard phase == .recording, let capture = stream else { return }
     phase = .saving
+    controls?.orderOut(nil)
     timer?.invalidate()
     status?.button?.title = " Saving… "
     Task {
@@ -195,6 +239,8 @@ final class Recorder: NSObject, ObservableObject, SCStreamDelegate, SCRecordingO
     if let status { NSStatusBar.system.removeStatusItem(status) }
     timer?.invalidate()
     status = nil
+    controls?.orderOut(nil)
+    controls = nil
     bubble?.hide()
     bubble = nil
     if phase != .saving { stream?.stopCapture(completionHandler: nil) }

@@ -1,28 +1,28 @@
-# How I install Framelet
+# Install Framelet
 
-I use macOS 15 or newer. I can install the app directly or build it with Apple's Command Line Tools.
+Framelet runs on macOS 15 or newer.
 
-## From the release
+## Download the app
 
-1. I download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.1.0/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.1.0).
-2. I double-click the ZIP in Finder and drag Framelet into Applications.
-3. I open Framelet from Applications. This preview is signed locally and hasn't been notarized by Apple. If macOS blocks it, I can build it from source below.
+1. Download [Framelet-macOS.zip](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip) from the [release page](https://github.com/jackjlong/framelet/releases/tag/v0.2.0).
+2. Double-click the ZIP in Finder. Quit any previous version of Framelet, then drag the app into Applications.
+3. Open Framelet from Applications. This preview is signed locally and hasn't been notarized by Apple. If macOS blocks it, follow the source build instructions below.
 
-To check the download, I run this in Terminal and compare the result with SHA256SUMS on the release page.
+To verify the download, run this in Terminal and compare the result with SHA256SUMS on the release page.
 
 ```sh
 shasum -a 256 ~/Downloads/Framelet-macOS.zip
 ```
 
-## How I build it from source
+## Build from source
 
-If I don't have the Command Line Tools installed yet, I run this first and wait for the installer to finish.
+If the Command Line Tools aren't installed, run this first and wait for the installer to finish.
 
 ```sh
 xcode-select --install
 ```
 
-Then I run these commands in Terminal.
+Then run these commands in Terminal.
 
 ```sh
 git clone https://github.com/jackjlong/framelet.git
@@ -31,15 +31,15 @@ cd framelet
 open Framelet.app
 ```
 
-That builds the app in the project folder for the Mac I'm using. If I want to keep it in Applications, I quit Framelet and drag the app there in Finder.
+The build creates Framelet.app in the project folder for the Mac you're using. To install it, quit Framelet and drag the app into Applications.
 
-## My first recording
+## Test a recording
 
-I start with a ten-second clip. I give Framelet access to record the screen and system audio, plus the camera and microphone if I'm using them. If I missed a prompt, I check **System Settings → Privacy & Security** and reopen Framelet after changing access.
-
-I put on headphones, play a sound, say a few words and move the camera bubble. Then I click **Stop** in the menu bar and play the file back to check the picture and both audio sources.
-
-For sharing, I use a clip I'm comfortable making public. I click **Copy Link**, wait for the confirmation and try the URL in a private browser window. If iCloud can't create a link, I use the Finder button to locate the uploaded copy or send the local MP4.
+1. Select a display and enable the inputs you want. Start with **Control–Shift–R**. Grant the requested permissions in **System Settings → Privacy & Security** and reopen Framelet if prompted. A new build may need fresh approval.
+2. Put on headphones, play a sound, speak for a few seconds and move the camera bubble.
+3. Click **Stop** at the bottom left or press **Control–Shift–R** again. If the shortcut is unavailable, choose another under **Global start / stop**. The menu bar timer also stops recording.
+4. Play the MP4 from the recordings list. Check the picture and both audio sources.
+5. To check sharing, use a non-sensitive clip. Click **Copy Link** and open the temporary URL in a private browser window. Anyone with that link can view the clip. If publishing fails, use Finder to share the iCloud copy or send the local MP4.
 
 ## How I package a release
 
@@ -52,4 +52,4 @@ cd dist
 shasum -a 256 -c SHA256SUMS
 ```
 
-The smoke test checks display selection, filenames, layout and button labels. It doesn't record the screen. I attach the ZIP and SHA256SUMS to the GitHub release for the matching tag.
+The smoke test checks display selection, filenames, layout, a Stop button click and a simulated shortcut event. It doesn't record the screen. I attach the ZIP and SHA256SUMS to the GitHub release for the matching tag.

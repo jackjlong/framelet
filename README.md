@@ -2,25 +2,34 @@
 
 I built Framelet because I wanted my own screen recorder for my Mac. Most of the time I just want to show someone what I'm working on, talk through it and send them a link. I also want the actual video saved on my computer.
 
-[Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.1.0/Framelet-macOS.zip) · [Install and build instructions](docs/INSTALL.md) · [Report an issue](https://github.com/jackjlong/framelet/issues)
+[Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip) · [Install and build instructions](docs/INSTALL.md) · [Report an issue](https://github.com/jackjlong/framelet/issues)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dark.png">
   <img src="docs/framelet.png" width="400" alt="Framelet with a display picker, camera, microphone and Mac audio switches and a Start Recording button">
 </picture>
 
-## How I install it
+## Install
 
-I download the ZIP, double-click it, drag Framelet into Applications and open it from there. It runs on macOS 15 or newer. I included both Apple silicon and Intel in the same download.
+Framelet requires macOS 15 or newer. The same download works on Apple silicon and Intel Macs.
 
-This is my first preview. I haven't notarized it with Apple, so macOS may block it from opening. I included [the steps to build it locally](docs/INSTALL.md#how-i-build-it-from-source) if that happens.
+1. [Download Framelet for Mac](https://github.com/jackjlong/framelet/releases/download/v0.2.0/Framelet-macOS.zip).
+2. Double-click the ZIP and drag Framelet into Applications.
+3. Open Framelet and allow screen recording when prompted. Enable camera and microphone access if you plan to use them.
 
-## How I use it
+This preview hasn't been notarized by Apple. If macOS blocks it, [build it from source](docs/INSTALL.md#build-from-source).
 
-1. I pick the display I want to record. Framelet captures the entire display, including notifications.
-2. I turn on **Camera** for the webcam bubble, **Microphone** for my voice and **Mac Audio** for anything playing on my Mac. I can use any combination of the three.
-3. I press **⌘R** or click **Start Recording**. After the three-second countdown I can drag the camera bubble wherever I want it.
-4. I click **Stop** in the menu bar. I can play the MP4 from Framelet or find it in `~/Movies/Framelet`.
+## Record and stop
+
+Select a display and choose **30 fps** for everyday walkthroughs or **60 fps** for smoother scrolling and motion. The setting is a maximum. Actual frame rate depends on the display, activity and available resources.
+
+Turn on **Camera** for the draggable webcam bubble, **Microphone** for your voice and **Mac Audio** for sound from apps. Everything visible on the selected display, including notifications, can appear in the video.
+
+Click **Start Recording** or press **Control–Shift–R**. Recording begins after a three-second countdown.
+
+**To stop, click the floating Stop button at the bottom left or press Control–Shift–R again.** The menu bar also has a Stop timer. The global shortcut works while Framelet is running, even in another app. Change it or turn it off under **Global start / stop**. With Framelet focused, **⌘R** also works.
+
+Play the MP4 from Framelet or click **Open Folder** to find it in `~/Movies/Framelet`.
 
 ## How I share a video
 
